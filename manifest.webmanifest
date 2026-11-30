@@ -1,0 +1,19 @@
+{
+  "name": "THE GRACE 店頭抽選会",
+  "short_name": "GRACE抽選",
+  "description": "店頭イベント用 カプセルガチャ・ガラポン抽選アプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF7F2",
+  "theme_color": "#8E1B28",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
