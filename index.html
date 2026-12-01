@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="GRACE抽選">
   <meta name="theme-color" content="#8E1B28">
+  <meta name="robots" content="noindex, nofollow">
   <title>THE GRACE 店頭抽選会</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -18,6 +19,8 @@
 </head>
 <body>
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="stageSpotlight" class="stage-spotlight" aria-hidden="true"></div>
+  <div id="flashOverlay" class="flash-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
     <!-- 控えめな上部バー（右側長押しまたは3連タップでスタッフ設定） -->
@@ -85,99 +88,99 @@
             <!-- 床の影 -->
             <ellipse cx="200" cy="442" rx="136" ry="18" fill="url(#floorShadow)"/>
 
-            <!-- 上部キャップ（ゴールド＆レッド） -->
-            <path d="M108 56 C108 30, 142 20, 200 20 C258 20, 292 30, 292 56 Z" fill="url(#gachaRed)"/>
-            <rect x="94" y="48" width="212" height="14" rx="7" fill="url(#gachaGold)"/>
-            <circle cx="200" cy="22" r="10" fill="url(#gachaGold)"/>
+            <!-- 筐体本体（振動ターゲット） -->
+            <g class="machine-body-group">
+              <!-- 上部キャップ（ゴールド＆レッド） -->
+              <path d="M108 56 C108 30, 142 20, 200 20 C258 20, 292 30, 292 56 Z" fill="url(#gachaRed)"/>
+              <rect x="94" y="48" width="212" height="14" rx="7" fill="url(#gachaGold)"/>
+              <circle cx="200" cy="22" r="10" fill="url(#gachaGold)"/>
 
-            <!-- 透明ドーム背景 -->
-            <rect x="92" y="54" width="216" height="176" rx="46" fill="#FBF8F3" stroke="#D9CBB5" stroke-width="3"/>
+              <!-- 透明ドーム背景 -->
+              <rect x="92" y="54" width="216" height="176" rx="46" fill="#FBF8F3" stroke="#D9CBB5" stroke-width="3"/>
 
-            <!-- ドーム内のカプセル群 -->
-            <g class="dome-capsules" clip-path="url(#domeClip)">
-              <!-- 奥の列 -->
-              <g class="cap cap-1" transform="translate(132 192) rotate(-18)">
-                <circle r="22" fill="#D9A73E"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#A67A1E" stroke-width="2"/>
+              <!-- ドーム内のカプセル群（個別に跳ね回る） -->
+              <g class="dome-capsules" clip-path="url(#domeClip)">
+                <g class="cap cap-1"><g transform="translate(132 192) rotate(-18)">
+                  <circle r="22" fill="#D9A73E"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#A67A1E" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-2"><g transform="translate(176 196) rotate(14)">
+                  <circle r="22" fill="#B82132"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#7A1320" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-3"><g transform="translate(222 195) rotate(-8)">
+                  <circle r="22" fill="#2A5E56"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#1A3E38" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-4"><g transform="translate(264 190) rotate(22)">
+                  <circle r="22" fill="#2E4C7D"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#1E3459" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-5"><g transform="translate(148 158) rotate(26)">
+                  <circle r="22" fill="#2E4C7D"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#1E3459" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-6"><g transform="translate(196 162) rotate(-24)">
+                  <circle r="22" fill="#D9A73E"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.94"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#A67A1E" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-7"><g transform="translate(246 158) rotate(12)">
+                  <circle r="22" fill="#B82132"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#7A1320" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-8"><g transform="translate(172 126) rotate(-14)">
+                  <circle r="22" fill="#2A5E56"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#1A3E38" stroke-width="2"/>
+                </g></g>
+                <g class="cap cap-9"><g transform="translate(224 126) rotate(20)">
+                  <circle r="22" fill="#C97A40"/>
+                  <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
+                  <line x1="-22" y1="0" x2="22" y2="0" stroke="#8C4E22" stroke-width="2"/>
+                </g></g>
               </g>
-              <g class="cap cap-2" transform="translate(176 196) rotate(14)">
-                <circle r="22" fill="#B82132"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#7A1320" stroke-width="2"/>
-              </g>
-              <g class="cap cap-3" transform="translate(222 195) rotate(-8)">
-                <circle r="22" fill="#2A5E56"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#1A3E38" stroke-width="2"/>
-              </g>
-              <g class="cap cap-4" transform="translate(264 190) rotate(22)">
-                <circle r="22" fill="#2E4C7D"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.9"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#1E3459" stroke-width="2"/>
-              </g>
-              <!-- 中段 -->
-              <g class="cap cap-5" transform="translate(148 158) rotate(26)">
-                <circle r="22" fill="#2E4C7D"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#1E3459" stroke-width="2"/>
-              </g>
-              <g class="cap cap-6" transform="translate(196 162) rotate(-24)">
-                <circle r="22" fill="#D9A73E"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.94"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#A67A1E" stroke-width="2"/>
-              </g>
-              <g class="cap cap-7" transform="translate(246 158) rotate(12)">
-                <circle r="22" fill="#B82132"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#7A1320" stroke-width="2"/>
-              </g>
-              <!-- 上段 -->
-              <g class="cap cap-8" transform="translate(172 126) rotate(-14)">
-                <circle r="22" fill="#2A5E56"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#1A3E38" stroke-width="2"/>
-              </g>
-              <g class="cap cap-9" transform="translate(224 126) rotate(20)">
-                <circle r="22" fill="#C97A40"/>
-                <path d="M-22 0 A22 22 0 0 1 22 0 Z" fill="#FAF7F2" opacity="0.92"/>
-                <line x1="-22" y1="0" x2="22" y2="0" stroke="#8C4E22" stroke-width="2"/>
-              </g>
-            </g>
 
-            <!-- ドームのガラス反射 -->
-            <rect x="92" y="54" width="216" height="176" rx="46" fill="url(#domeGlass)" stroke="url(#gachaGold)" stroke-width="3.5"/>
-            <path d="M116 86 C116 74, 128 68, 146 68" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
-            <path d="M114 102 L114 134" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+              <!-- ドームのガラス反射 -->
+              <rect x="92" y="54" width="216" height="176" rx="46" fill="url(#domeGlass)" stroke="url(#gachaGold)" stroke-width="3.5"/>
+              <path d="M116 86 C116 74, 128 68, 146 68" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+              <path d="M114 102 L114 134" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
 
-            <!-- 下部ボディ -->
-            <path d="M84 224 L316 224 L326 416 C326 426, 318 434, 308 434 L92 434 C82 434, 74 426, 74 416 Z" fill="url(#gachaRed)"/>
-            <rect x="78" y="218" width="244" height="16" rx="8" fill="url(#gachaGold)"/>
-            <rect x="68" y="418" width="264" height="18" rx="9" fill="url(#gachaGold)"/>
+              <!-- 下部ボディ -->
+              <path d="M84 224 L316 224 L326 416 C326 426, 318 434, 308 434 L92 434 C82 434, 74 426, 74 416 Z" fill="url(#gachaRed)"/>
+              <rect x="78" y="218" width="244" height="16" rx="8" fill="url(#gachaGold)"/>
+              <rect x="68" y="418" width="264" height="18" rx="9" fill="url(#gachaGold)"/>
 
-            <!-- 中央プレート -->
-            <rect x="128" y="250" width="144" height="114" rx="18" fill="#FAF7F2" stroke="url(#gachaGold)" stroke-width="4"/>
+              <!-- 中央プレート -->
+              <rect x="128" y="250" width="144" height="114" rx="18" fill="#FAF7F2" stroke="url(#gachaGold)" stroke-width="4"/>
 
-            <!-- 回転ハンドル（タップ可能） -->
-            <g class="gacha-handle-group" id="gachaHandleGroup" style="cursor:pointer">
-              <circle cx="200" cy="307" r="42" fill="#ECE3D4" stroke="url(#gachaGold)" stroke-width="4"/>
-              <circle cx="200" cy="307" r="32" fill="#FAF7F2" stroke="#D5C4A6" stroke-width="2"/>
-              <g class="gacha-handle-knob" id="gachaHandleKnob">
-                <rect x="164" y="297" width="72" height="20" rx="10" fill="url(#gachaGold)" stroke="#7F5914" stroke-width="2"/>
-                <circle cx="200" cy="307" r="11" fill="#FAF7F2" stroke="#8F6618" stroke-width="2.5"/>
+              <!-- 回転ハンドル（タップ可能） -->
+              <g class="gacha-handle-group" id="gachaHandleGroup" style="cursor:pointer">
+                <circle cx="200" cy="307" r="42" fill="#ECE3D4" stroke="url(#gachaGold)" stroke-width="4"/>
+                <circle cx="200" cy="307" r="32" fill="#FAF7F2" stroke="#D5C4A6" stroke-width="2"/>
+                <g class="gacha-handle-knob" id="gachaHandleKnob">
+                  <rect x="164" y="297" width="72" height="20" rx="10" fill="url(#gachaGold)" stroke="#7F5914" stroke-width="2"/>
+                  <circle cx="200" cy="307" r="11" fill="#FAF7F2" stroke="#8F6618" stroke-width="2.5"/>
+                </g>
               </g>
-            </g>
 
-            <!-- 排出口 -->
-            <rect x="152" y="376" width="96" height="36" rx="10" fill="#3B0A10" stroke="url(#gachaGold)" stroke-width="3"/>
-            <rect x="160" y="382" width="80" height="24" rx="6" fill="#230508"/>
+              <!-- 排出口 -->
+              <rect x="152" y="376" width="96" height="36" rx="10" fill="#3B0A10" stroke="url(#gachaGold)" stroke-width="3"/>
+              <rect x="160" y="382" width="80" height="24" rx="6" fill="#230508"/>
 
-            <!-- 排出される当選カプセル -->
-            <g class="ejected-capsule" id="ejectedCapsule">
-              <circle cx="200" cy="396" r="22" id="ejectedCapsuleBottom" fill="#D9A73E"/>
-              <path d="M178 396 A22 22 0 0 1 222 396 Z" fill="#FAF7F2"/>
-              <line x1="178" y1="396" x2="222" y2="396" stroke="#5C4415" stroke-width="2.5"/>
-              <circle cx="192" cy="386" r="5" fill="#FFFFFF" opacity="0.7"/>
+              <!-- 排出される当選カプセル -->
+              <g class="ejected-capsule" id="ejectedCapsule">
+                <circle cx="200" cy="396" r="22" id="ejectedCapsuleBottom" fill="#D9A73E"/>
+                <path d="M178 396 A22 22 0 0 1 222 396 Z" fill="#FAF7F2"/>
+                <line x1="178" y1="396" x2="222" y2="396" stroke="#5C4415" stroke-width="2.5"/>
+                <circle cx="192" cy="386" r="5" fill="#FFFFFF" opacity="0.7"/>
+              </g>
             </g>
           </svg>
         </div>
@@ -209,67 +212,66 @@
             <!-- 床の影 -->
             <ellipse cx="210" cy="404" rx="158" ry="18" fill="url(#garaponShadow)"/>
 
-            <!-- 土台（木製ベース） -->
-            <rect x="64" y="366" width="292" height="32" rx="10" fill="url(#woodMain)" stroke="#3B1D0D" stroke-width="2.5"/>
-            <rect x="74" y="360" width="272" height="10" rx="5" fill="url(#brass)"/>
+            <g class="machine-body-group">
+              <!-- 土台（木製ベース） -->
+              <rect x="64" y="366" width="292" height="32" rx="10" fill="url(#woodMain)" stroke="#3B1D0D" stroke-width="2.5"/>
+              <rect x="74" y="360" width="272" height="10" rx="5" fill="url(#brass)"/>
 
-            <!-- 受け皿（赤いフェルト） -->
-            <path d="M242 360 L344 360 L336 336 L250 336 Z" fill="#8E1B28" stroke="url(#brass)" stroke-width="3"/>
-            <ellipse cx="293" cy="348" rx="34" ry="8" fill="#630E18"/>
+              <!-- 受け皿（赤いフェルト） -->
+              <path d="M242 360 L344 360 L336 336 L250 336 Z" fill="#8E1B28" stroke="url(#brass)" stroke-width="3"/>
+              <ellipse cx="293" cy="348" rx="34" ry="8" fill="#630E18"/>
 
-            <!-- 支柱（左・右の真鍮フレーム） -->
-            <path d="M124 360 L158 190 L176 190 L150 360 Z" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
-            <path d="M226 360 L192 190 L174 190 L200 360 Z" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
+              <!-- 支柱（左・右の真鍮フレーム） -->
+              <path d="M124 360 L158 190 L176 190 L150 360 Z" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
+              <path d="M226 360 L192 190 L174 190 L200 360 Z" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
 
-            <!-- 八角形回転ドラム -->
-            <g class="garapon-drum" id="garaponDrum" style="cursor:pointer">
-              <!-- 外枠（八角形） -->
-              <polygon
-                points="175,62 252,94 284,171 252,248 175,280 98,248 66,171 98,94"
-                fill="url(#woodMain)"
-                stroke="url(#brass)"
-                stroke-width="8"
-                stroke-linejoin="round"
-              />
-              <!-- 内側パネル -->
-              <polygon
-                points="175,86 235,111 260,171 235,231 175,256 115,231 90,171 115,111"
-                fill="url(#woodLight)"
-                stroke="#4A2511"
-                stroke-width="2.5"
-              />
-              <!-- 真鍮の装飾ライン（放射状） -->
-              <g stroke="url(#brass)" stroke-width="2.5" opacity="0.72">
-                <line x1="175" y1="86" x2="175" y2="256"/>
-                <line x1="90" y1="171" x2="260" y2="171"/>
-                <line x1="115" y1="111" x2="235" y2="231"/>
-                <line x1="235" y1="111" x2="115" y2="231"/>
+              <!-- 八角形回転ドラム -->
+              <g class="garapon-drum" id="garaponDrum" style="cursor:pointer">
+                <polygon
+                  points="175,62 252,94 284,171 252,248 175,280 98,248 66,171 98,94"
+                  fill="url(#woodMain)"
+                  stroke="url(#brass)"
+                  stroke-width="8"
+                  stroke-linejoin="round"
+                />
+                <polygon
+                  points="175,86 235,111 260,171 235,231 175,256 115,231 90,171 115,111"
+                  fill="url(#woodLight)"
+                  stroke="#4A2511"
+                  stroke-width="2.5"
+                />
+                <g stroke="url(#brass)" stroke-width="2.5" opacity="0.72">
+                  <line x1="175" y1="86" x2="175" y2="256"/>
+                  <line x1="90" y1="171" x2="260" y2="171"/>
+                  <line x1="115" y1="111" x2="235" y2="231"/>
+                  <line x1="235" y1="111" x2="115" y2="231"/>
+                </g>
+                <!-- 玉の排出口ノズル -->
+                <rect x="256" y="159" width="32" height="24" rx="6" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
+                <circle cx="282" cy="171" r="7" fill="#2A1408"/>
+
+                <!-- 中央エンブレム＆軸 -->
+                <circle cx="175" cy="171" r="34" fill="#8E1B28" stroke="url(#brass)" stroke-width="5"/>
+                <circle cx="175" cy="171" r="14" fill="url(#brass)"/>
               </g>
-              <!-- 玉の排出口ノズル（ドラム側面） -->
-              <rect x="256" y="159" width="32" height="24" rx="6" fill="url(#brass)" stroke="#7F5914" stroke-width="2"/>
-              <circle cx="282" cy="171" r="7" fill="#2A1408"/>
 
-              <!-- 中央エンブレム＆軸 -->
-              <circle cx="175" cy="171" r="34" fill="#8E1B28" stroke="url(#brass)" stroke-width="5"/>
-              <circle cx="175" cy="171" r="14" fill="url(#brass)"/>
-            </g>
+              <!-- ドラムの回転ハンドル -->
+              <g class="garapon-handle" id="garaponHandle" style="cursor:pointer">
+                <line x1="175" y1="171" x2="175" y2="238" stroke="url(#brass)" stroke-width="10" stroke-linecap="round"/>
+                <circle cx="175" cy="171" r="12" fill="#FAF7F2" stroke="#8A6118" stroke-width="3"/>
+                <circle cx="175" cy="242" r="14" fill="#8E1B28" stroke="url(#brass)" stroke-width="3.5"/>
+              </g>
 
-            <!-- ドラムの回転ハンドル（前面） -->
-            <g class="garapon-handle" id="garaponHandle" style="cursor:pointer">
-              <line x1="175" y1="171" x2="175" y2="238" stroke="url(#brass)" stroke-width="10" stroke-linecap="round"/>
-              <circle cx="175" cy="171" r="12" fill="#FAF7F2" stroke="#8A6118" stroke-width="3"/>
-              <circle cx="175" cy="242" r="14" fill="#8E1B28" stroke="url(#brass)" stroke-width="3.5"/>
-            </g>
-
-            <!-- 飛び出る当選玉 -->
-            <g class="ejected-ball" id="ejectedBall">
-              <circle cx="293" cy="344" r="20" id="ejectedBallFill" fill="#D9A73E" stroke="#6E4E10" stroke-width="2"/>
-              <circle cx="286" cy="336" r="5.5" fill="#FFFFFF" opacity="0.78"/>
+              <!-- 飛び出る当選玉 -->
+              <g class="ejected-ball" id="ejectedBall">
+                <circle cx="293" cy="344" r="20" id="ejectedBallFill" fill="#D9A73E" stroke="#6E4E10" stroke-width="2"/>
+                <circle cx="286" cy="336" r="5.5" fill="#FFFFFF" opacity="0.78"/>
+              </g>
             </g>
           </svg>
         </div>
 
-        <!-- 抽選ステータス＆残数（在庫型の場合のみ控えめ表示） -->
+        <!-- 抽選ボタン＆残数 -->
         <div class="stage-controls">
           <button type="button" id="spinBtn" class="primary-cta">
             <span class="cta-label" id="spinBtnLabel">ガチャを回す</span>
@@ -280,9 +282,33 @@
     </main>
   </div>
 
-  <!-- 結果発表オーバーレイ -->
+  <!-- フェーズ2〜3：中央ズーム＆パカッと開封演出ステージ -->
+  <div class="reveal-stage" id="revealStage" aria-hidden="true">
+    <div class="reveal-rays" id="revealRays"></div>
+    <div class="reveal-ring ring-1"></div>
+    <div class="reveal-ring ring-2"></div>
+
+    <!-- 特大カプセル（上下分割アニメーション用） -->
+    <div class="hero-capsule" id="heroCapsule">
+      <div class="capsule-half capsule-top">
+        <span class="capsule-gloss"></span>
+      </div>
+      <div class="capsule-seam"></div>
+      <div class="capsule-half capsule-bottom" id="heroCapsuleBottom"></div>
+      <div class="capsule-core-glow"></div>
+    </div>
+
+    <!-- 特大ガラポン玉（光放出アニメーション用） -->
+    <div class="hero-ball is-hidden" id="heroBall">
+      <span class="hero-ball-gloss"></span>
+      <span class="hero-ball-core"></span>
+    </div>
+  </div>
+
+  <!-- フェーズ4：結果発表オーバーレイ -->
   <div class="result-overlay" id="resultOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="resultRank">
     <div class="result-backdrop"></div>
+    <div class="result-sunburst" id="resultSunburst" aria-hidden="true"></div>
     <div class="result-card" id="resultCard">
       <div class="result-aura" id="resultAura" aria-hidden="true"></div>
       <div class="result-orb" id="resultOrb" aria-hidden="true">

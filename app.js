@@ -78,12 +78,16 @@
   let state = loadState();
   let isDrawing = false;
   let audioCtx = null;
+  let noiseBuffer = null;
   let confettiTimer = null;
+  let sequenceTimers = [];
 
   // DOM Elements
   const el = {
     eventTitle: document.getElementById('eventTitle'),
     eventSubtitle: document.getElementById('eventSubtitle'),
+    stageSpotlight: document.getElementById('stageSpotlight'),
+    flashOverlay: document.getElementById('flashOverlay'),
     gachaMachine: document.getElementById('gachaMachine'),
     garaponMachine: document.getElementById('garaponMachine'),
     gachaHandleGroup: document.getElementById('gachaHandleGroup'),
@@ -97,6 +101,11 @@
     soundToggleBtn: document.getElementById('soundToggleBtn'),
     soundLabel: document.getElementById('soundLabel'),
     staffTriggerBtn: document.getElementById('staffTriggerBtn'),
+
+    revealStage: document.getElementById('revealStage'),
+    heroCapsule: document.getElementById('heroCapsule'),
+    heroCapsuleBottom: document.getElementById('heroCapsuleBottom'),
+    heroBall: document.getElementById('heroBall'),
 
     resultOverlay: document.getElementById('resultOverlay'),
     resultCard: document.getElementById('resultCard'),
@@ -163,7 +172,7 @@
     }
   }
 
-  // ===== Web Audio API 効果音 =====
+  // ===== 本格シンセ強化 Web Audio API 効果音エンジン =====
   function ensureAudio() {
     if (!state.soundEnabled) return null;
     if (!audioCtx) {
@@ -177,15 +186,50 @@
     return audioCtx;
   }
 
-  function playTone(freq, startTime, duration, type = 'sine', gainPeak = 0.14) {
+  function getNoiseBuffer(ctx) {
+    if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+    const len = Math.floor(ctx.sampleRate * 1.5);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseBuffer = buffer;
+    return buffer;
+  }
+
+  function playNoiseBurst(ctx, startTime, duration, filterFreq, q, gainPeak, filterType = 'bandpass') {
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(filterFreq, startTime);
+    filter.Q.setValueAtTime(q, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(startTime);
+    src.stop(startTime + duration + 0.02);
+  }
+
+  function playTone(freq, startTime, duration, type = 'sine', gainPeak = 0.14, freqEnd = null) {
     const ctx = ensureAudio();
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, startTime);
+    if (freqEnd) {
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, startTime + duration);
+    }
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -193,59 +237,180 @@
     osc.stop(startTime + duration + 0.02);
   }
 
+  // ブラス風ノート（ノコギリ波＋ローパスフィルターエンベロープ）
+  function playBrassNote(ctx, freq, startTime, duration, gainPeak = 0.11) {
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startTime);
+    osc2.frequency.setValueAtTime(freq * 1.003, startTime); // わずかなデチューンで厚み
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, startTime);
+    filter.frequency.exponentialRampToValueAtTime(2400, startTime + 0.06);
+    filter.frequency.exponentialRampToValueAtTime(1100, startTime + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, startTime + 0.035);
+    gain.gain.setValueAtTime(gainPeak * 0.88, startTime + Math.max(0.05, duration - 0.12));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(startTime);
+    osc2.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+    osc2.stop(startTime + duration + 0.03);
+  }
+
+  // 金属の福引の鐘（非整数倍音ベル合成：カラン！）
+  function playMetalBell(ctx, startTime, baseFreq = 1180, gainPeak = 0.14) {
+    const ratios = [1, 2.0, 2.756, 4.07, 5.404];
+    const decays = [0.65, 0.42, 0.34, 0.22, 0.15];
+    const gains = [1.0, 0.48, 0.38, 0.22, 0.14];
+
+    ratios.forEach((r, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * r, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(gainPeak * gains[idx], startTime + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decays[idx]);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + decays[idx] + 0.02);
+    });
+  }
+
+  // 1. ガチャ回転＆排出音（プラスチックギア＋カプセル転がり）
   function playGachaSpinSound() {
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // カチカチ回転音
-    for (let i = 0; i < 8; i++) {
-      const t = now + i * 0.13;
-      playTone(420 + (i % 2) * 90, t, 0.055, 'triangle', 0.11);
-    }
-    // カプセル排出音（コトン）
-    playTone(210, now + 1.18, 0.14, 'sine', 0.18);
-    playTone(320, now + 1.28, 0.12, 'triangle', 0.12);
+
+    // 1回転目のカリカリカリ・カチャン
+    const clickTimes = [0.06, 0.15, 0.24, 0.33, 0.42, 0.52, 0.72, 0.81, 0.90, 0.99, 1.09, 1.19];
+    clickTimes.forEach((offset, i) => {
+      const t = now + offset;
+      const isLatch = offset === 0.52 || offset === 1.19;
+      playNoiseBurst(ctx, t, isLatch ? 0.075 : 0.038, isLatch ? 1350 : 2100 + (i % 3) * 240, 3.2, isLatch ? 0.24 : 0.14);
+      playTone(isLatch ? 340 : 620 + (i % 2) * 140, t, 0.04, 'triangle', isLatch ? 0.14 : 0.06, isLatch ? 180 : 420);
+    });
+
+    // カプセルがシュートを転がり落ちる「コロコロ・コトン！」
+    playNoiseBurst(ctx, now + 1.38, 0.09, 850, 2.2, 0.18);
+    playTone(260, now + 1.40, 0.11, 'sine', 0.20, 140);
+    playTone(380, now + 1.54, 0.09, 'triangle', 0.14, 210);
+    playTone(310, now + 1.65, 0.07, 'sine', 0.10, 190);
   }
 
+  // 2. ガラポン回転＆排出音（木製ドラム＋木玉のカラカラ音）
   function playGaraponSpinSound() {
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // カラカラ木製ドラム回転音
-    for (let i = 0; i < 12; i++) {
-      const t = now + i * 0.11;
-      playTone(260 + (i % 3) * 55, t, 0.045, 'square', 0.045);
-      playTone(170, t + 0.02, 0.04, 'triangle', 0.08);
+
+    for (let i = 0; i < 16; i++) {
+      const t = now + 0.05 + i * 0.092 + (i % 2) * 0.014;
+      const woodFreq = 520 + (i % 4) * 120;
+      playNoiseBurst(ctx, t, 0.045, woodFreq, 4.5, 0.18);
+      playTone(woodFreq * 0.58, t, 0.038, 'triangle', 0.09, woodFreq * 0.35);
     }
-    // 玉が受け皿に落ちる音（ポトン）
-    playTone(540, now + 1.48, 0.12, 'sine', 0.16);
-    playTone(410, now + 1.56, 0.14, 'sine', 0.12);
+
+    // 玉が受け皿に落ちる「ポトン・コン！」
+    playTone(620, now + 1.68, 0.10, 'sine', 0.18, 420);
+    playNoiseBurst(ctx, now + 1.68, 0.05, 1100, 3.0, 0.14);
+    playTone(540, now + 1.82, 0.08, 'sine', 0.12, 390);
   }
 
+  // 3. 中央ズーム＆タメ音（上位賞はドラムロール＋上昇シマー）
+  function playChargeSound(isGrand) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // ズームインのシュッ
+    playNoiseBurst(ctx, now, 0.24, 900, 1.4, 0.10);
+    playTone(330, now, 0.28, 'sine', 0.10, 660);
+
+    if (isGrand) {
+      // クレッシェンド・ドラムロール（約0.85秒）
+      const hits = 14;
+      for (let i = 0; i < hits; i++) {
+        const ratio = i / (hits - 1);
+        const t = now + 0.22 + i * 0.058;
+        playNoiseBurst(ctx, t, 0.048, 1600 + ratio * 900, 2.0, 0.05 + ratio * 0.18);
+        playTone(180 + ratio * 60, t, 0.04, 'triangle', 0.04 + ratio * 0.08);
+      }
+      // 煌めき上昇アルペジオ
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((f, idx) => {
+        playTone(f, now + 0.38 + idx * 0.11, 0.26, 'sine', 0.08);
+      });
+    } else {
+      playTone(440, now + 0.26, 0.28, 'triangle', 0.08, 659.25);
+    }
+  }
+
+  // 4. パカッと開封＆フラッシュ音
+  function playCrackSound(isGrand) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // ポップ音（パカッ！）
+    playTone(280, now, 0.11, 'sine', 0.22, 820);
+    playNoiseBurst(ctx, now, 0.09, 2400, 1.6, 0.20);
+
+    // キラリーン高音シマー
+    const sparkle = isGrand ? [1567.98, 2093.0, 2637.02, 3135.96] : [1318.5, 1760.0, 2093.0];
+    sparkle.forEach((f, idx) => {
+      playTone(f, now + 0.04 + idx * 0.045, 0.42, 'sine', 0.09);
+    });
+  }
+
+  // 5. 結果発表ファンファーレ
   function playResultSound(isGrand) {
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
+
     if (isGrand) {
-      // 上位賞：鐘（カランカラン）＋ 華やかな和音ファンファーレ
-      const bellTimes = [0, 0.18, 0.36];
-      bellTimes.forEach((offset) => {
-        playTone(1318.5, now + offset, 0.42, 'sine', 0.14); // E6
-        playTone(1975.5, now + offset, 0.32, 'triangle', 0.07); // B6
+      // 福引の鐘「カラン・カラン・カラン♪」
+      playMetalBell(ctx, now + 0.02, 1180, 0.15);
+      playMetalBell(ctx, now + 0.22, 1240, 0.14);
+      playMetalBell(ctx, now + 0.42, 1318, 0.16);
+
+      // 華やかなブラス・ファンファーレ（G4 -> C5 -> E5 -> G5 -> フル和音）
+      playBrassNote(ctx, 392.0, now + 0.08, 0.15, 0.10);
+      playBrassNote(ctx, 523.25, now + 0.23, 0.15, 0.11);
+      playBrassNote(ctx, 659.25, now + 0.38, 0.16, 0.12);
+      // 締めの壮大なCメジャー和音
+      [261.63, 523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+        playBrassNote(ctx, f, now + 0.54, 1.05, 0.085);
       });
-      const chord = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
-      chord.forEach((f, idx) => {
-        playTone(f, now + 0.42 + idx * 0.06, 0.7, 'triangle', 0.12);
-      });
+      // シンバル「シャーン！」
+      playNoiseBurst(ctx, now + 0.54, 1.05, 6200, 0.7, 0.13, 'highpass');
     } else {
-      // 通常賞：上品なチャイム
-      playTone(523.25, now, 0.25, 'sine', 0.13);
-      playTone(659.25, now + 0.11, 0.28, 'sine', 0.13);
-      playTone(783.99, now + 0.22, 0.45, 'sine', 0.14);
+      // 通常賞：上品なマリンバ＆ハープ風チャイム
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        const t = now + idx * 0.09;
+        playTone(f, t, 0.48, 'triangle', 0.14);
+        playTone(f * 2, t, 0.24, 'sine', 0.05);
+      });
     }
   }
 
-  // ===== 紙吹雪演出（Canvas） =====
+  // ===== 豪華3D風 紙吹雪＆リボン＆星パーティクル（Canvas） =====
   function launchConfetti(isGrand) {
     const canvas = el.confettiCanvas;
     const ctx = canvas.getContext('2d');
@@ -255,44 +420,81 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const colors = isGrand
-      ? ['#D4A137', '#F2DC9B', '#B82132', '#FAF7F2', '#E5B95C']
-      : ['#D4A137', '#F2DC9B', '#FAF7F2'];
+      ? ['#D4A137', '#F6DF96', '#B82132', '#FFFDF8', '#E5B95C', '#C93848']
+      : ['#D4A137', '#F2DC9B', '#FFFDF8', '#B82132'];
 
-    const count = isGrand ? 95 : 36;
-    const particles = Array.from({ length: count }, () => ({
-      x: window.innerWidth * (0.2 + Math.random() * 0.6),
-      y: window.innerHeight * 0.38,
-      vx: (Math.random() - 0.5) * (isGrand ? 13 : 8),
-      vy: -Math.random() * (isGrand ? 13 : 8) - 4,
-      size: 6 + Math.random() * 6,
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.22,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      alpha: 1
-    }));
+    const makeWave = (count, originXRatio, originYRatio, power) =>
+      Array.from({ length: count }, () => {
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+        const speed = (6 + Math.random() * 11) * power;
+        const kindRand = Math.random();
+        const kind = kindRand < 0.22 ? 'ribbon' : kindRand < 0.36 ? 'star' : 'rect';
+        return {
+          kind,
+          x: window.innerWidth * originXRatio + (Math.random() - 0.5) * 80,
+          y: window.innerHeight * originYRatio,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.5,
+          w: kind === 'ribbon' ? 5 : 8 + Math.random() * 6,
+          h: kind === 'ribbon' ? 18 + Math.random() * 10 : 5 + Math.random() * 4,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.22,
+          tilt: Math.random() * Math.PI,
+          vtilt: 0.12 + Math.random() * 0.14,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1
+        };
+      });
+
+    const particles = isGrand
+      ? [
+          ...makeWave(110, 0.5, 0.52, 1.18),
+          ...makeWave(35, 0.22, 0.62, 1.0),
+          ...makeWave(35, 0.78, 0.62, 1.0)
+        ]
+      : makeWave(64, 0.5, 0.5, 0.92);
 
     if (confettiTimer) cancelAnimationFrame(confettiTimer);
     let frames = 0;
+
+    function drawStar(c, r) {
+      c.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.closePath();
+      c.fill();
+    }
 
     function tick() {
       frames++;
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       let alive = false;
       for (const p of particles) {
-        p.x += p.vx;
+        p.x += p.vx + Math.sin(frames * 0.05 + p.tilt) * 0.7;
         p.y += p.vy;
-        p.vy += 0.26;
-        p.vx *= 0.99;
+        p.vy += 0.22;
+        p.vx *= 0.985;
         p.rot += p.vrot;
-        if (frames > 75) p.alpha -= 0.02;
-        if (p.alpha > 0 && p.y < window.innerHeight + 30) {
+        p.tilt += p.vtilt;
+        if (frames > (isGrand ? 115 : 85)) p.alpha -= 0.016;
+        if (p.alpha > 0 && p.y < window.innerHeight + 40) {
           alive = true;
           ctx.save();
           ctx.globalAlpha = Math.max(0, p.alpha);
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
+          ctx.scale(1, Math.cos(p.tilt));
           ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.62);
+          if (p.kind === 'star') {
+            drawStar(ctx, p.w * 0.62);
+          } else {
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          }
           ctx.restore();
         }
       }
@@ -303,6 +505,22 @@
       }
     }
     tick();
+  }
+
+  function triggerFlash(isGrand) {
+    el.flashOverlay.classList.remove('is-flash', 'is-flash-grand');
+    void el.flashOverlay.offsetWidth;
+    el.flashOverlay.classList.add(isGrand ? 'is-flash-grand' : 'is-flash');
+  }
+
+  function clearSequenceTimers() {
+    sequenceTimers.forEach((id) => clearTimeout(id));
+    sequenceTimers = [];
+  }
+
+  function schedule(fn, ms) {
+    const id = setTimeout(fn, ms);
+    sequenceTimers.push(id);
   }
 
   // ===== 抽選ロジック =====
@@ -352,11 +570,9 @@
     el.gachaMachine.classList.toggle('is-hidden', !isGacha);
     el.garaponMachine.classList.toggle('is-hidden', isGacha);
 
-    // 音トグル表示
     el.soundToggleBtn.classList.toggle('is-muted', !state.soundEnabled);
     el.soundLabel.textContent = state.soundEnabled ? '音 ON' : '音 OFF';
 
-    // 残数・ボタン状態
     const totalRemaining = getTotalRemaining();
     const totalWeight = getTotalWeight();
     const canDraw = state.mode === 'stock' ? totalRemaining > 0 : totalWeight > 0;
@@ -375,7 +591,7 @@
     }
   }
 
-  // ===== 抽選シーケンス =====
+  // ===== 4段階の豪華抽選シーケンス =====
   function startDraw() {
     if (isDrawing) return;
     const prize = drawPrize();
@@ -384,6 +600,7 @@
       return;
     }
 
+    clearSequenceTimers();
     isDrawing = true;
     el.spinBtn.disabled = true;
 
@@ -398,39 +615,78 @@
     if (state.history.length > 200) state.history.length = 200;
     saveState();
 
-    const activeMachine = state.motif === 'gacha' ? el.gachaMachine : el.garaponMachine;
-    activeMachine.classList.remove('is-spinning', 'is-ejecting');
-    void activeMachine.offsetWidth; // reflow
+    const isGacha = state.motif === 'gacha';
+    const isGrand = Boolean(prize.isGrand);
+    const prizeColor = prize.color || '#D4A137';
+    const activeMachine = isGacha ? el.gachaMachine : el.garaponMachine;
 
-    if (state.motif === 'gacha') {
-      el.ejectedCapsuleBottom.setAttribute('fill', prize.color || '#D4A137');
+    // リセット
+    activeMachine.classList.remove('is-spinning', 'is-ejecting');
+    el.revealStage.classList.remove('is-active', 'is-grand', 'phase-zoom', 'phase-charge', 'phase-crack');
+    void activeMachine.offsetWidth;
+
+    // フェーズ1：暗転スポットライト ＋ 筐体回転
+    el.stageSpotlight.classList.add('is-active');
+    if (isGacha) {
+      el.ejectedCapsuleBottom.setAttribute('fill', prizeColor);
+      el.heroCapsule.classList.remove('is-hidden');
+      el.heroBall.classList.add('is-hidden');
+      el.heroCapsuleBottom.style.background = prizeColor;
       activeMachine.classList.add('is-spinning');
       playGachaSpinSound();
-
-      setTimeout(() => {
-        activeMachine.classList.add('is-ejecting');
-      }, 1050);
-
-      setTimeout(() => {
-        showResult(prize);
-      }, 1780);
     } else {
-      el.ejectedBallFill.setAttribute('fill', prize.color || '#D4A137');
+      el.ejectedBallFill.setAttribute('fill', prizeColor);
+      el.heroCapsule.classList.add('is-hidden');
+      el.heroBall.classList.remove('is-hidden');
+      el.heroBall.style.background = prizeColor;
       activeMachine.classList.add('is-spinning');
       playGaraponSpinSound();
-
-      setTimeout(() => {
-        activeMachine.classList.add('is-ejecting');
-      }, 1350);
-
-      setTimeout(() => {
-        showResult(prize);
-      }, 2100);
     }
+
+    const ejectAt = isGacha ? 1320 : 1580;
+    const zoomAt = ejectAt + 480;
+    const chargeAt = zoomAt + 460;
+    const crackAt = chargeAt + (isGrand ? 880 : 420);
+    const resultAt = crackAt + 420;
+
+    // 排出
+    schedule(() => {
+      activeMachine.classList.add('is-ejecting');
+    }, ejectAt);
+
+    // フェーズ2：中央へ大ズーム
+    schedule(() => {
+      el.revealStage.classList.add('is-active', 'phase-zoom');
+      if (isGrand) el.revealStage.classList.add('is-grand');
+      playChargeSound(isGrand);
+    }, zoomAt);
+
+    // 期待感の震え＆オーラチャージ
+    schedule(() => {
+      el.revealStage.classList.remove('phase-zoom');
+      el.revealStage.classList.add('phase-charge');
+    }, chargeAt);
+
+    // フェーズ3：パカッと開封 ＋ 閃光フラッシュ ＋ 紙吹雪爆発
+    schedule(() => {
+      el.revealStage.classList.remove('phase-charge');
+      el.revealStage.classList.add('phase-crack');
+      playCrackSound(isGrand);
+      triggerFlash(isGrand);
+      launchConfetti(isGrand);
+    }, crackAt);
+
+    // フェーズ4：結果カード堂々発表
+    schedule(() => {
+      el.revealStage.classList.remove('is-active', 'is-grand', 'phase-zoom', 'phase-charge', 'phase-crack');
+      showResult(prize);
+    }, resultAt);
   }
 
   function showResult(prize) {
-    el.resultCard.classList.toggle('is-grand', Boolean(prize.isGrand));
+    const isGrand = Boolean(prize.isGrand);
+    el.resultOverlay.classList.toggle('is-grand', isGrand);
+    el.resultCard.classList.toggle('is-grand', isGrand);
     el.resultOrb.style.background = prize.color || '#D4A137';
     el.resultRank.textContent = prize.rank || '当選';
     el.resultName.textContent = prize.name || '';
@@ -448,14 +704,16 @@
     el.resultOverlay.classList.add('is-open');
     el.resultOverlay.setAttribute('aria-hidden', 'false');
 
-    playResultSound(Boolean(prize.isGrand));
-    launchConfetti(Boolean(prize.isGrand));
+    playResultSound(isGrand);
     renderStage();
   }
 
   function closeResult() {
-    el.resultOverlay.classList.remove('is-open');
+    clearSequenceTimers();
+    el.resultOverlay.classList.remove('is-open', 'is-grand');
     el.resultOverlay.setAttribute('aria-hidden', 'true');
+    el.stageSpotlight.classList.remove('is-active');
+    el.revealStage.classList.remove('is-active', 'is-grand', 'phase-zoom', 'phase-charge', 'phase-crack');
     el.gachaMachine.classList.remove('is-spinning', 'is-ejecting');
     el.garaponMachine.classList.remove('is-spinning', 'is-ejecting');
     isDrawing = false;
@@ -569,7 +827,6 @@
         </div>
       `;
 
-      // 入力イベント
       card.querySelectorAll('[data-field]').forEach((input) => {
         const field = input.dataset.field;
         const handler = () => {
@@ -587,7 +844,6 @@
         input.addEventListener(input.type === 'checkbox' || input.type === 'color' ? 'change' : 'input', handler);
       });
 
-      // 画像アップロード
       const uploadInput = card.querySelector('[data-action="uploadImg"]');
       if (uploadInput) {
         uploadInput.addEventListener('change', (e) => {
@@ -601,7 +857,6 @@
         });
       }
 
-      // 画像削除
       const removeImgBtn = card.querySelector('[data-action="removeImg"]');
       if (removeImgBtn) {
         removeImgBtn.addEventListener('click', () => {
@@ -611,7 +866,6 @@
         });
       }
 
-      // 景品削除
       const delBtn = card.querySelector('[data-action="deletePrize"]');
       if (delBtn) {
         delBtn.addEventListener('click', () => {
@@ -634,7 +888,6 @@
       el.prizesSummary.textContent = `現在の方式：A. 本数消化型 ／ 残り ${totalRem} 本（初期合計 ${totalInit} 本）`;
     } else {
       el.prizesSummary.textContent = `現在の方式：B. 確率固定型 ／ 比率合計 ${totalW}（自動で100%換算）`;
-      // 実確率表示も即時更新
       const rows = el.prizeList.querySelectorAll('.prize-row');
       rows.forEach((row, idx) => {
         const disabledInput = row.querySelector('input[disabled]');
@@ -747,7 +1000,10 @@
       state.soundEnabled = !state.soundEnabled;
       saveState();
       renderStage();
-      if (state.soundEnabled) playTone(659.25, ensureAudio().currentTime, 0.12, 'sine', 0.1);
+      if (state.soundEnabled) {
+        const ctx = ensureAudio();
+        if (ctx) playTone(659.25, ctx.currentTime, 0.14, 'triangle', 0.11);
+      }
     });
 
     setupStaffTrigger();
@@ -755,7 +1011,6 @@
     el.closeAdminBtn.addEventListener('click', closeAdmin);
     el.doneAdminBtn.addEventListener('click', closeAdmin);
 
-    // タブ切替
     document.querySelectorAll('.admin-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const target = tab.dataset.tab;
@@ -772,7 +1027,6 @@
       });
     });
 
-    // 基本設定入力
     el.inputEventTitle.addEventListener('input', () => {
       state.eventTitle = el.inputEventTitle.value;
       saveState();
@@ -813,7 +1067,6 @@
       });
     });
 
-    // 景品操作
     el.addPrizeBtn.addEventListener('click', () => {
       state.prizes.push({
         id: 'p_' + Date.now(),
@@ -841,7 +1094,6 @@
       renderStage();
     });
 
-    // 履歴・JSON入出力
     el.clearHistoryBtn.addEventListener('click', () => {
       if (!confirm('抽選履歴をすべて消去しますか？')) return;
       state.history = [];
@@ -884,7 +1136,6 @@
       e.target.value = '';
     });
 
-    // Escキーでモーダルを閉じる（PC確認時用）
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (el.adminOverlay.classList.contains('is-open')) closeAdmin();
@@ -899,7 +1150,6 @@
     });
   }
 
-  // 初期化
   bindEvents();
   renderStage();
 })();
