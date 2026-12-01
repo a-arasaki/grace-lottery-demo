@@ -411,19 +411,21 @@
     });
   }
 
-  // 5. 結果発表ファンファーレ（上位賞・通常賞で2種のMP3を鳴らし分け）
-  function playResultSound(isGrand) {
+  // 5. 結果発表ファンファーレ（参加賞のみラッパのファンファーレ、他はすべてレベルアップ）
+  function playResultSound(prize) {
     if (!state.soundEnabled) return;
     stopResultSound();
     const ctx = ensureAudio();
-    const targetBuffer = isGrand ? (grandBuffer || normalBuffer) : (normalBuffer || grandBuffer);
-    const targetUrl = isGrand ? './sounds/win-grand.mp3' : './sounds/win-fanfare.mp3';
+    const isGrand = Boolean(prize && prize.isGrand);
+    const isParticipation = Boolean(prize && /参加賞/.test(String(prize.rank || '') + String(prize.name || '')));
+    const targetBuffer = isParticipation ? (grandBuffer || normalBuffer) : (normalBuffer || grandBuffer);
+    const targetUrl = isParticipation ? './sounds/win-grand.mp3' : './sounds/win-fanfare.mp3';
 
     if (ctx && targetBuffer) {
       const src = ctx.createBufferSource();
       src.buffer = targetBuffer;
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(isGrand ? 0.95 : 0.85, ctx.currentTime);
+      gain.gain.setValueAtTime(isGrand ? 0.95 : 0.88, ctx.currentTime);
       src.connect(gain);
       gain.connect(ctx.destination);
       src.onended = () => {
@@ -437,7 +439,7 @@
     // file:// 等でAudioBuffer未読込のときはHTMLAudioElementを試行し、失敗時のみシンセへフォールバック
     try {
       const audio = new Audio(targetUrl);
-      audio.volume = isGrand ? 0.95 : 0.85;
+      audio.volume = isGrand ? 0.95 : 0.88;
       activeResultAudio = audio;
       const p = audio.play();
       if (p && typeof p.catch === 'function') {
@@ -770,7 +772,7 @@
     el.resultOverlay.classList.add('is-open');
     el.resultOverlay.setAttribute('aria-hidden', 'false');
 
-    playResultSound(isGrand);
+    playResultSound(prize);
     renderStage();
   }
 
