@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grace-lottery-v5';
+const CACHE_NAME = 'grace-lottery-v6';
 const ASSETS = [
   './',
   './index.html',

@@ -23,6 +23,30 @@
   <div id="flashOverlay" class="flash-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
+    <!-- ゴージャスな劇場ステージ背景装飾 -->
+    <div class="stage-bg-decor" aria-hidden="true">
+      <div class="bg-pattern"></div>
+      <div class="bg-rays"></div>
+      <div class="bg-curtain bg-curtain-left"></div>
+      <div class="bg-curtain bg-curtain-right"></div>
+      <div class="bg-sparkles">
+        <span class="sp sp-1"></span>
+        <span class="sp sp-2"></span>
+        <span class="sp sp-3"></span>
+        <span class="sp sp-4"></span>
+        <span class="sp sp-5"></span>
+        <span class="sp sp-6"></span>
+        <span class="sp sp-7"></span>
+        <span class="sp sp-8"></span>
+      </div>
+      <div class="bg-frame">
+        <span class="corner corner-tl"></span>
+        <span class="corner corner-tr"></span>
+        <span class="corner corner-bl"></span>
+        <span class="corner corner-br"></span>
+      </div>
+    </div>
+
     <!-- 控えめな上部バー（右側長押しまたは3連タップでスタッフ設定） -->
     <header class="top-bar">
       <div class="brand-mark" id="brandMark">THE GRACE</div>
@@ -321,7 +345,7 @@
         <img id="resultImage" src="" alt="当選景品画像">
       </div>
       <div class="result-actions">
-        <button type="button" id="nextDrawBtn" class="primary-cta">次の抽選へ</button>
+        <button type="button" id="nextDrawBtn" class="result-back-btn">タップして戻る</button>
       </div>
     </div>
   </div>
