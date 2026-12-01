@@ -79,6 +79,8 @@
   let isDrawing = false;
   let audioCtx = null;
   let noiseBuffer = null;
+  let fanfareBuffer = null;
+  let fanfareLoadStarted = false;
   let confettiTimer = null;
   let sequenceTimers = [];
 
@@ -183,7 +185,22 @@
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
+    preloadFanfareBuffer(audioCtx);
     return audioCtx;
+  }
+
+  function preloadFanfareBuffer(ctx) {
+    if (fanfareBuffer || fanfareLoadStarted) return;
+    fanfareLoadStarted = true;
+    fetch('./sounds/win-fanfare.mp3')
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('not ok'))))
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((decoded) => {
+        fanfareBuffer = decoded;
+      })
+      .catch(() => {
+        // file:// などでfetch不可の場合は再生時にHTMLAudioへフォールバック
+      });
   }
 
   function getNoiseBuffer(ctx) {
@@ -377,30 +394,58 @@
     });
   }
 
-  // 5. 結果発表ファンファーレ
+  // 5. 結果発表ファンファーレ（MP3優先・iPadオフライン完全対応）
   function playResultSound(isGrand) {
+    if (!state.soundEnabled) return;
+    const ctx = ensureAudio();
+
+    if (ctx && fanfareBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = fanfareBuffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(isGrand ? 0.95 : 0.82, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      if (isGrand) {
+        // 上位賞は華やかな鐘の余韻だけほんのり添える
+        playMetalBell(ctx, ctx.currentTime + 0.02, 1318, 0.08);
+      }
+      return;
+    }
+
+    // file:// 等でAudioBuffer未読込のときはHTMLAudioElementを試行し、失敗時のみシンセへフォールバック
+    try {
+      const audio = new Audio('./sounds/win-fanfare.mp3');
+      audio.volume = isGrand ? 0.95 : 0.82;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => playSynthResultFallback(isGrand));
+      }
+      return;
+    } catch {
+      playSynthResultFallback(isGrand);
+    }
+  }
+
+  function playSynthResultFallback(isGrand) {
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
 
     if (isGrand) {
-      // 福引の鐘「カラン・カラン・カラン♪」
       playMetalBell(ctx, now + 0.02, 1180, 0.15);
       playMetalBell(ctx, now + 0.22, 1240, 0.14);
       playMetalBell(ctx, now + 0.42, 1318, 0.16);
 
-      // 華やかなブラス・ファンファーレ（G4 -> C5 -> E5 -> G5 -> フル和音）
       playBrassNote(ctx, 392.0, now + 0.08, 0.15, 0.10);
       playBrassNote(ctx, 523.25, now + 0.23, 0.15, 0.11);
       playBrassNote(ctx, 659.25, now + 0.38, 0.16, 0.12);
-      // 締めの壮大なCメジャー和音
       [261.63, 523.25, 659.25, 783.99, 1046.5].forEach((f) => {
         playBrassNote(ctx, f, now + 0.54, 1.05, 0.085);
       });
-      // シンバル「シャーン！」
       playNoiseBurst(ctx, now + 0.54, 1.05, 6200, 0.7, 0.13, 'highpass');
     } else {
-      // 通常賞：上品なマリンバ＆ハープ風チャイム
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((f, idx) => {
         const t = now + idx * 0.09;

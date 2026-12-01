@@ -1,11 +1,12 @@
-const CACHE_NAME = 'grace-lottery-v2';
+const CACHE_NAME = 'grace-lottery-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
+  './sounds/win-fanfare.mp3'
 ];
 
 self.addEventListener('install', (event) => {
