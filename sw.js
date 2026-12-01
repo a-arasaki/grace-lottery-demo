@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grace-lottery-v3';
+const CACHE_NAME = 'grace-lottery-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './app.js',
   './manifest.webmanifest',
   './icon.svg',
+  './sounds/win-grand.mp3',
   './sounds/win-fanfare.mp3'
 ];
 

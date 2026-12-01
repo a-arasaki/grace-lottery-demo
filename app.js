@@ -79,8 +79,11 @@
   let isDrawing = false;
   let audioCtx = null;
   let noiseBuffer = null;
-  let fanfareBuffer = null;
-  let fanfareLoadStarted = false;
+  let grandBuffer = null;
+  let normalBuffer = null;
+  let soundsPreloaded = false;
+  let activeResultSource = null;
+  let activeResultAudio = null;
   let confettiTimer = null;
   let sequenceTimers = [];
 
@@ -185,22 +188,36 @@
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
-    preloadFanfareBuffer(audioCtx);
+    preloadSoundBuffers(audioCtx);
     return audioCtx;
   }
 
-  function preloadFanfareBuffer(ctx) {
-    if (fanfareBuffer || fanfareLoadStarted) return;
-    fanfareLoadStarted = true;
-    fetch('./sounds/win-fanfare.mp3')
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('not ok'))))
-      .then((buf) => ctx.decodeAudioData(buf))
-      .then((decoded) => {
-        fanfareBuffer = decoded;
-      })
-      .catch(() => {
-        // file:// などでfetch不可の場合は再生時にHTMLAudioへフォールバック
-      });
+  function preloadSoundBuffers(ctx) {
+    if (soundsPreloaded) return;
+    soundsPreloaded = true;
+    const loadOne = (url, assign) => {
+      fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('not ok'))))
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => assign(decoded))
+        .catch(() => {});
+    };
+    loadOne('./sounds/win-grand.mp3', (b) => { grandBuffer = b; });
+    loadOne('./sounds/win-fanfare.mp3', (b) => { normalBuffer = b; });
+  }
+
+  function stopResultSound() {
+    if (activeResultSource) {
+      try { activeResultSource.stop(); } catch {}
+      activeResultSource = null;
+    }
+    if (activeResultAudio) {
+      try {
+        activeResultAudio.pause();
+        activeResultAudio.currentTime = 0;
+      } catch {}
+      activeResultAudio = null;
+    }
   }
 
   function getNoiseBuffer(ctx) {
@@ -394,30 +411,34 @@
     });
   }
 
-  // 5. 結果発表ファンファーレ（MP3優先・iPadオフライン完全対応）
+  // 5. 結果発表ファンファーレ（上位賞・通常賞で2種のMP3を鳴らし分け）
   function playResultSound(isGrand) {
     if (!state.soundEnabled) return;
+    stopResultSound();
     const ctx = ensureAudio();
+    const targetBuffer = isGrand ? (grandBuffer || normalBuffer) : (normalBuffer || grandBuffer);
+    const targetUrl = isGrand ? './sounds/win-grand.mp3' : './sounds/win-fanfare.mp3';
 
-    if (ctx && fanfareBuffer) {
+    if (ctx && targetBuffer) {
       const src = ctx.createBufferSource();
-      src.buffer = fanfareBuffer;
+      src.buffer = targetBuffer;
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(isGrand ? 0.95 : 0.82, ctx.currentTime);
+      gain.gain.setValueAtTime(isGrand ? 0.95 : 0.85, ctx.currentTime);
       src.connect(gain);
       gain.connect(ctx.destination);
+      src.onended = () => {
+        if (activeResultSource === src) activeResultSource = null;
+      };
+      activeResultSource = src;
       src.start(ctx.currentTime);
-      if (isGrand) {
-        // 上位賞は華やかな鐘の余韻だけほんのり添える
-        playMetalBell(ctx, ctx.currentTime + 0.02, 1318, 0.08);
-      }
       return;
     }
 
     // file:// 等でAudioBuffer未読込のときはHTMLAudioElementを試行し、失敗時のみシンセへフォールバック
     try {
-      const audio = new Audio('./sounds/win-fanfare.mp3');
-      audio.volume = isGrand ? 0.95 : 0.82;
+      const audio = new Audio(targetUrl);
+      audio.volume = isGrand ? 0.95 : 0.85;
+      activeResultAudio = audio;
       const p = audio.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => playSynthResultFallback(isGrand));
@@ -755,6 +776,7 @@
 
   function closeResult() {
     clearSequenceTimers();
+    stopResultSound();
     el.resultOverlay.classList.remove('is-open', 'is-grand');
     el.resultOverlay.setAttribute('aria-hidden', 'true');
     el.stageSpotlight.classList.remove('is-active');
